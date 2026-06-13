@@ -1,0 +1,23 @@
+[Unit]
+Description=Lolli Resolver (football catalog + Playwright resolver + HLS proxy)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=olabi
+WorkingDirectory=/home/olabi/docker/watch_arsenal/resolver
+Environment=RESOLVER_PORT=3006
+Environment=RESOLVER_HOST=127.0.0.1
+Environment=RESOLVER_POOL_SIZE=2
+# Set a real secret in /etc/lolli-resolver.env (EnvironmentFile) for production.
+EnvironmentFile=-/etc/lolli-resolver.env
+ExecStart=/home/olabi/docker/watch_arsenal/venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 3006
+Restart=on-failure
+RestartSec=5
+# Headless Chromium needs room; generous but bounded.
+MemoryMax=2G
+CPUQuota=300%
+
+[Install]
+WantedBy=multi-user.target

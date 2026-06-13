@@ -1,0 +1,35 @@
+{
+  "overall": "ok",
+  "ts": 1781363699.9242513,
+  "healthy": true,
+  "checks": [
+    {
+      "name": "mirrors",
+      "status": "ok",
+      "detail": "5/5 mirrors up: totalsportek.li, totalsportek.com, totalsportekx.com, totalsporteki.com, totalsportek.gd",
+      "fix": "",
+      "auto_healed": false
+    },
+    {
+      "name": "catalog",
+      "status": "ok",
+      "detail": "67 matches across 8 sports (38 live), 16 sections",
+      "fix": "",
+      "auto_healed": false
+    },
+    {
+      "name": "resolver",
+      "status": "ok",
+      "detail": "resolved 'F1 Barcelona Catalunya Grand Prix vs Live' -> signed m3u8 (expires=None)",
+      "fix": "",
+      "auto_healed": false
+    },
+    {
+      "name": "proxy",
+      "status": "ok",
+      "detail": "master+variant proxied (no segment line to sample)",
+      "fix": "",
+      "auto_healed": false
+    }
+  ]
+}

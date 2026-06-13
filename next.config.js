@@ -10,6 +10,14 @@ const nextConfig = {
     ],
     unoptimized: true,
   },
+  async rewrites() {
+    return [
+      {
+        source: '/resolver/:path*',
+        destination: 'http://127.0.0.1:3006/:path*',
+      },
+    ];
+  },
   async headers() {
     return [
       {

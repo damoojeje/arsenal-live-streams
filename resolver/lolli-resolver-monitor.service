@@ -1,0 +1,12 @@
+[Unit]
+Description=Lolli resolver watchdog (periodic self-test + alert)
+After=lolli-resolver.service
+
+[Service]
+Type=oneshot
+User=olabi
+WorkingDirectory=/home/olabi/docker/watch_arsenal/resolver
+EnvironmentFile=-/etc/lolli-resolver.env
+ExecStart=/home/olabi/docker/watch_arsenal/venv/bin/python watchdog.py
+# self-test drives a browser; give it room.
+TimeoutStartSec=300

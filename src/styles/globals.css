@@ -12,6 +12,29 @@
   --bg-tertiary: #1a1a1a;
 }
 
+/* ── Highbury Heritage theme system ──────────────────────────────────────────
+   Semantic tokens flip between light (cream matchday programme) and dark (night
+   stadium). Brand red + gold are fixed in both. Players stay dark regardless. */
+/* RGB channels so Tailwind's /opacity modifier works on the tokens. */
+:root, [data-theme="light"] {
+  --canvas: 245 237 226;  /* page background (cream) */
+  --surface: 251 246 238; /* cards / panels */
+  --surface-2: 235 223 201; /* sunken / chips */
+  --ink: 22 17 14;        /* primary text */
+  --muted: 107 93 79;     /* secondary text */
+  --line: 196 154 58;     /* hairlines (gold) — use /30 etc. */
+  --bar: 245 237 226;     /* nav bar — use /90 */
+}
+[data-theme="dark"] {
+  --canvas: 11 10 9;      /* night stadium */
+  --surface: 21 18 15;
+  --surface-2: 33 28 22;
+  --ink: 245 237 226;     /* cream text */
+  --muted: 185 173 155;
+  --line: 196 154 58;
+  --bar: 11 10 9;
+}
+
 * {
   box-sizing: border-box;
   padding: 0;
@@ -124,6 +147,15 @@ body {
 
 .animate-fade-in {
   animation: fadeIn 0.3s ease-out;
+}
+
+/* Hide scrollbars on horizontal rails / sport nav (set-top feel) */
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }
 
 .animate-in {

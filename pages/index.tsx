@@ -1,257 +1,196 @@
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import Head from 'next/head';
-import { useRouter } from 'next/router';
-import Image from 'next/image';
+import Link from 'next/link';
+import { fetchMatches, fetchChannels, LiveMatch, matchStatus } from '../src/services/resolver';
+import TopNav from '../src/components/nav/TopNav';
+import { openWatch } from '../src/utils/watch';
 
-const LandingPage: React.FC = () => {
-  const [sliderValue, setSliderValue] = useState(0);
-  const [isUnlocked, setIsUnlocked] = useState(false);
-  const [isDragging, setIsDragging] = useState(false);
-  const router = useRouter();
+const SPORT_EMOJI: Record<string, string> = {
+  Football: '⚽', Basketball: '🏀', Baseball: '⚾', Tennis: '🎾', Hockey: '🏒',
+  Cricket: '🏏', Boxing: '🥊', MMA: '🥋', NFL: '🏈', Golf: '⛳', Motorsport: '🏎️',
+};
 
-  const handleSliderChange = (value: number) => {
-    setSliderValue(value);
-    if (value >= 95) {
-      setIsUnlocked(true);
-      // Set verification flag in localStorage
-      localStorage.setItem('lolli-gooner-verified', 'true');
-      setTimeout(() => {
-        router.push('/dashboard');
-      }, 2000);
-    }
-  };
+/** Programme-style fixture card — cream with a gold double frame. */
+const FixtureCard: React.FC<{ m: LiveMatch }> = ({ m }) => (
+  <button
+    onClick={() => openWatch(m.id)}
+    className="group text-left shrink-0 w-[230px] rounded-sm bg-canvas ring-1 ring-heritage-gold/40 p-[3px] transition-all duration-200 hover:-translate-y-1 hover:ring-heritage-red/50 outline-none focus-visible:ring-2 focus-visible:ring-heritage-red"
+  >
+    <div className="border border-heritage-gold/30 px-4 py-3.5 h-full">
+      <div className="flex items-center justify-between mb-2.5">
+        <span className="font-condensed uppercase tracking-[0.18em] text-[10px] text-ink/50 truncate">
+          {SPORT_EMOJI[m.sport] || '•'} {m.league || m.sport}
+        </span>
+        {m.live ? (
+          <span className="inline-flex items-center gap-1 font-condensed uppercase tracking-wider text-[10px] font-semibold text-heritage-red">
+            <span className="w-1.5 h-1.5 rounded-full bg-heritage-red animate-pulse" /> Live
+          </span>
+        ) : (
+          <span className="font-condensed text-[10px] text-ink/40">{matchStatus(m)}</span>
+        )}
+      </div>
+      <p className="font-display text-lg leading-tight text-ink truncate">{m.home}</p>
+      <p className="font-condensed uppercase tracking-widest text-[10px] text-heritage-gold my-0.5">vs</p>
+      <p className="font-display text-lg leading-tight text-ink truncate">{m.away}</p>
+    </div>
+  </button>
+);
 
-  const handleMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (isUnlocked) return;
-    setIsDragging(true);
-    updateSliderPosition(e.currentTarget, e.clientX);
-  };
+const Landing: React.FC = () => {
+  const [liveCount, setLiveCount] = useState<number | null>(null);
+  const [channelCount, setChannelCount] = useState<number | null>(null);
+  const [sports, setSports] = useState<string[]>([]);
+  const [live, setLive] = useState<LiveMatch[]>([]);
+  const [now, setNow] = useState<Date | null>(null);
 
-  const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (isUnlocked || !isDragging) return;
-    updateSliderPosition(e.currentTarget, e.clientX);
-  };
+  useEffect(() => {
+    setNow(new Date());
+    const t = setInterval(() => setNow(new Date()), 1000);
+    return () => clearInterval(t);
+  }, []);
 
-  const handleMouseUp = () => {
-    setIsDragging(false);
-    if (sliderValue < 95) {
-      // Reset if not completed
-      setTimeout(() => setSliderValue(0), 500);
-    }
-  };
-
-  const handleTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
-    if (isUnlocked) return;
-    setIsDragging(true);
-    updateSliderPosition(e.currentTarget, e.touches[0].clientX);
-  };
-
-  const handleTouchMove = (e: React.TouchEvent<HTMLDivElement>) => {
-    if (isUnlocked || !isDragging) return;
-    e.preventDefault();
-    updateSliderPosition(e.currentTarget, e.touches[0].clientX);
-  };
-
-  const handleTouchEnd = () => {
-    setIsDragging(false);
-    if (sliderValue < 95) {
-      // Reset if not completed
-      setTimeout(() => setSliderValue(0), 500);
-    }
-  };
-
-  const updateSliderPosition = (element: HTMLElement, clientX: number) => {
-    const rect = element.getBoundingClientRect();
-    const x = clientX - rect.left;
-    const percentage = Math.min(Math.max((x / rect.width) * 100, 0), 100);
-    handleSliderChange(percentage);
-  };
-
-  // Global mouse events for drag outside slider
-  React.useEffect(() => {
-    const handleGlobalMouseMove = (e: MouseEvent) => {
-      if (isDragging && !isUnlocked) {
-        const sliderElement = document.getElementById('slider-track');
-        if (sliderElement) {
-          updateSliderPosition(sliderElement, e.clientX);
-        }
+  useEffect(() => {
+    (async () => {
+      try {
+        const [m, c] = await Promise.all([
+          fetchMatches(false),
+          fetchChannels().catch(() => ({ count: 0 } as any)),
+        ]);
+        setLiveCount(m.total_live);
+        setSports(m.sports.map((s) => s.sport));
+        setLive(m.matches.filter((x) => x.live).slice(0, 12));
+        setChannelCount((c as any).count ?? 0);
+      } catch {
+        setLiveCount(0);
       }
-    };
+    })();
+  }, []);
 
-    const handleGlobalMouseUp = () => {
-      if (isDragging) {
-        handleMouseUp();
-      }
-    };
-
-    if (isDragging) {
-      document.addEventListener('mousemove', handleGlobalMouseMove);
-      document.addEventListener('mouseup', handleGlobalMouseUp);
-    }
-
-    return () => {
-      document.removeEventListener('mousemove', handleGlobalMouseMove);
-      document.removeEventListener('mouseup', handleGlobalMouseUp);
-    };
-  }, [isDragging, isUnlocked, sliderValue]);
+  const featured = live[0];
 
   return (
     <>
       <Head>
-        <title>lolli - Arsenal Gooner Verification</title>
-        <meta name="description" content="Prove your allegiance to the Gooners to access live streaming links" />
-        <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <meta name="theme-color" content="#DB0007" />
-
-        {/* Favicons */}
-        <link rel="icon" href="/favicon.ico" />
-        <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png" />
-        <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
-        <link rel="apple-touch-icon" href="/icons/icon-192x192.png" />
-
-        {/* Manifest */}
-        <link rel="manifest" href="/manifest.json" />
+        <title>Lolli — Live Sport, Ad-Free</title>
+        <meta name="description" content="Ad-free live sport — football, basketball, tennis and more, plus 24/7 sport channels. One clean matchday box." />
       </Head>
 
-      <div className="min-h-screen bg-gradient-to-br from-gray-900 via-red-900 to-gray-900 flex items-center justify-center p-4">
-        {/* Background Arsenal lollipop pattern */}
-        <div className="absolute inset-0 opacity-10">
-          {/* Lollipop circles scattered around */}
-          <div className="absolute top-10 left-10 w-20 h-20 border-2 border-arsenalRed rounded-full bg-arsenalRed bg-opacity-20"></div>
-          <div className="absolute top-32 right-20 w-16 h-16 border-2 border-arsenalRed rounded-full bg-arsenalRed bg-opacity-20"></div>
-          <div className="absolute bottom-20 left-32 w-12 h-12 border-2 border-arsenalRed rounded-full bg-arsenalRed bg-opacity-20"></div>
-          <div className="absolute bottom-32 right-10 w-24 h-24 border-2 border-arsenalRed rounded-full bg-arsenalRed bg-opacity-20"></div>
+      <main className="min-h-screen bg-canvas text-ink flex flex-col">
+        <TopNav liveCount={liveCount ?? undefined} />
 
-          {/* Additional lollipop sticks */}
-          <div className="absolute top-28 left-18 w-1 h-16 bg-yellow-600 opacity-30 rotate-12"></div>
-          <div className="absolute top-48 right-28 w-1 h-12 bg-yellow-600 opacity-30 rotate-45"></div>
-          <div className="absolute bottom-36 left-40 w-1 h-10 bg-yellow-600 opacity-30 -rotate-12"></div>
-          <div className="absolute bottom-56 right-18 w-1 h-20 bg-yellow-600 opacity-30 rotate-45"></div>
-        </div>
-
-        {/* Main card */}
-        <div className="relative bg-white rounded-2xl shadow-2xl border-4 border-arsenalRed p-8 md:p-12 max-w-2xl w-full text-center">
-          {/* Success overlay */}
-          {isUnlocked && (
-            <div className="absolute inset-0 bg-gradient-to-br from-arsenalRed to-red-700 bg-opacity-95 rounded-2xl flex items-center justify-center z-10">
-              <div className="text-white text-center">
-                <div className="text-6xl mb-4">🎉</div>
-                <h2 className="text-3xl font-bold mb-2">Welcome, Gooner!</h2>
-                <p className="text-lg">Redirecting to lolli...</p>
-              </div>
-            </div>
-          )}
-
-          {/* Logo */}
-          <div className="mb-8">
-            <Image
-              src="/assets/arsenal/arsenal-lollipop-logo-120.png"
-              alt="Arsenal Lollipop Logo"
-              width={120}
-              height={120}
-              className="mx-auto drop-shadow-lg"
-            />
+        {/* Masthead */}
+        <section className="max-w-7xl mx-auto w-full px-5 sm:px-6 pt-10 sm:pt-14">
+          <div className="flex items-center gap-4 mb-7">
+            <span className="font-condensed uppercase tracking-[0.4em] text-[11px] text-heritage-gold">
+              The Matchday Box
+            </span>
+            <span className="flex-1 h-px bg-heritage-gold/40" />
+            {now && (
+              <span className="font-condensed uppercase tracking-[0.18em] text-[11px] text-ink/50 tabular-nums">
+                {now.toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' })}
+              </span>
+            )}
           </div>
 
-          {/* Main text */}
-          <h1 className="text-4xl md:text-5xl font-bold text-gray-900 mb-4 font-sf-pro">
-            lolli
-          </h1>
-          
-          <p className="text-xl md:text-2xl text-gray-700 mb-2 font-medium">
-            To access this page, you must swear your allegiance to the Gooners!
-          </p>
-          
-          <p className="text-lg text-gray-600 mb-8">
-            Only true Gooners may pass—slide the cannon to prove it.
-          </p>
+          <div className="grid lg:grid-cols-[1.15fr_0.85fr] gap-10 items-end">
+            {/* Headline */}
+            <div>
+              <h1 className="font-display font-black tracking-[-0.02em] leading-[0.92] text-[clamp(2.8rem,8vw,5.5rem)]" style={{ fontVariationSettings: '"opsz" 144' }}>
+                Every match.
+                <br />
+                <span className="text-heritage-red italic">One clean box.</span>
+              </h1>
+              <p className="mt-6 max-w-md text-[15px] leading-relaxed text-ink/70">
+                Ad-free live football, basketball, tennis and more — plus{' '}
+                {channelCount ? `${channelCount} ` : ''}round-the-clock sport channels.
+                No pop-ups, no clutter. Just the game.
+              </p>
 
-          {/* Enhanced Slider component */}
-          <div className="mb-8">
-            <div className="relative bg-gray-200 rounded-full h-6 mb-4 shadow-inner">
-              {/* Progress fill */}
-              <div
-                className="absolute top-0 left-0 h-6 bg-gradient-to-r from-arsenalRed via-red-600 to-arsenalRed rounded-full transition-all duration-500 ease-out shadow-sm"
-                style={{ width: `${sliderValue}%` }}
-              ></div>
-
-              {/* Track texture overlay */}
-              <div className="absolute inset-0 rounded-full bg-gradient-to-r from-transparent via-white to-transparent opacity-20"></div>
-
-              {/* Slider track */}
-              <div
-                id="slider-track"
-                className={`relative w-full h-6 cursor-grab ${isDragging ? 'cursor-grabbing' : ''} select-none`}
-                onMouseDown={handleMouseDown}
-                onMouseMove={handleMouseMove}
-                onMouseUp={handleMouseUp}
-                onTouchStart={handleTouchStart}
-                onTouchMove={handleTouchMove}
-                onTouchEnd={handleTouchEnd}
-              >
-                {/* Arsenal Cannon Slider Handle */}
-                <div
-                  className={`absolute top-1/2 transform -translate-y-1/2 w-12 h-12 transition-all duration-300 ${
-                    isDragging ? 'scale-110 shadow-xl' : 'shadow-lg hover:shadow-xl hover:scale-105'
-                  }`}
-                  style={{ left: `calc(${sliderValue}% - 24px)` }}
+              <div className="mt-8 flex flex-wrap items-center gap-3">
+                <Link
+                  href="/guide"
+                  className="inline-flex items-center gap-2 px-7 py-3.5 rounded-sm bg-heritage-red text-heritage-cream font-condensed uppercase tracking-[0.16em] text-sm font-semibold shadow-lg shadow-heritage-red/25 hover:bg-heritage-red-deep transition-colors"
                 >
-                  {/* Arsenal Cannon Image */}
-                  <div className="w-12 h-12 bg-white rounded-full border-3 border-arsenalRed flex items-center justify-center shadow-lg">
-                    <Image
-                      src="/assets/arsenal/cannon-slider-48.png"
-                      alt="Arsenal Cannon"
-                      width={36}
-                      height={36}
-                      className="pointer-events-none"
-                    />
-                  </div>
-
-                  {/* Glow effect when dragging */}
-                  {isDragging && (
-                    <div className="absolute inset-0 rounded-full bg-arsenalRed opacity-30 animate-pulse"></div>
-                  )}
-                </div>
-
-                {/* End zone indicator */}
-                <div className="absolute right-0 top-1/2 transform -translate-y-1/2 w-8 h-8 bg-arsenalRed rounded-full opacity-40 flex items-center justify-center">
-                  <span className="text-white text-xs font-bold">✓</span>
-                </div>
+                  Enter the Guide
+                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 7l5 5m0 0l-5 5m5-5H6" /></svg>
+                </Link>
+                <Link
+                  href="/category/channels/all"
+                  className="inline-flex items-center gap-2 px-6 py-3.5 rounded-sm ring-1 ring-ink/20 text-ink/80 font-condensed uppercase tracking-[0.16em] text-sm hover:ring-heritage-gold hover:text-ink transition-colors"
+                >
+                  24/7 Channels
+                </Link>
               </div>
+
+              {sports.length > 0 && (
+                <div className="mt-8 flex flex-wrap gap-2">
+                  {sports.slice(0, 9).map((s) => (
+                    <span key={s} className="inline-flex items-center gap-1.5 px-3 py-1 rounded-sm bg-surface-2 ring-1 ring-heritage-gold/25 font-condensed uppercase tracking-wider text-[11px] text-ink/65">
+                      <span className="not-italic">{SPORT_EMOJI[s] || '•'}</span> {s}
+                    </span>
+                  ))}
+                </div>
+              )}
             </div>
 
-            <div className="text-center">
-              <p className="text-sm text-gray-600 mb-2">
-                <strong>Drag the Arsenal cannon</strong> all the way to the right
-              </p>
-              <p className="text-xs text-gray-500">
-                🔴 Show your Gooner spirit and prove your allegiance!
-              </p>
+            {/* Featured programme card */}
+            {featured ? (
+              <button
+                onClick={() => openWatch(featured.id)}
+                className="group text-left rounded-sm bg-heritage-night text-heritage-cream p-[3px] ring-1 ring-heritage-gold/50 shadow-2xl shadow-black/20 transition-transform hover:-translate-y-1 outline-none focus-visible:ring-2 focus-visible:ring-heritage-red"
+              >
+                <div className="border border-heritage-gold/30 p-6 sm:p-8">
+                  <div className="flex items-center justify-between mb-6">
+                    <span className="font-condensed uppercase tracking-[0.28em] text-[10px] text-heritage-gold">Featured · Live</span>
+                    <span className="inline-flex items-center gap-1.5 font-condensed uppercase tracking-wider text-[11px] font-semibold text-heritage-cream">
+                      <span className="w-2 h-2 rounded-full bg-heritage-red animate-pulse" /> On now
+                    </span>
+                  </div>
+                  <p className="font-display text-3xl sm:text-4xl leading-tight">{featured.home}</p>
+                  <p className="font-condensed uppercase tracking-[0.3em] text-xs text-heritage-gold my-2">versus</p>
+                  <p className="font-display text-3xl sm:text-4xl leading-tight">{featured.away}</p>
+                  <div className="mt-7 pt-4 border-t border-heritage-cream/15 flex items-center justify-between">
+                    <span className="font-condensed uppercase tracking-wider text-[11px] text-heritage-cream/55">{featured.league || featured.sport}</span>
+                    <span className="font-condensed uppercase tracking-[0.16em] text-[12px] text-heritage-gold-bright group-hover:translate-x-1 transition-transform">Watch →</span>
+                  </div>
+                </div>
+              </button>
+            ) : (
+              <div className="rounded-sm bg-surface-2 ring-1 ring-heritage-gold/30 p-8 text-center">
+                <p className="font-display text-2xl text-ink/70">No live match right now</p>
+                <p className="mt-2 font-condensed uppercase tracking-wider text-[11px] text-ink/45">Check the guide for what’s on next</p>
+              </div>
+            )}
+          </div>
+        </section>
+
+        {/* Today's fixtures */}
+        {live.length > 0 && (
+          <section className="max-w-7xl mx-auto w-full px-5 sm:px-6 mt-14">
+            <div className="flex items-center gap-4 mb-4">
+              <h2 className="font-display text-2xl text-ink">Live now</h2>
+              <span className="flex-1 h-px bg-heritage-gold/30" />
+              <Link href="/guide" className="font-condensed uppercase tracking-[0.16em] text-[12px] text-heritage-red hover:text-heritage-red-deep">All fixtures →</Link>
             </div>
-          </div>
+            <div className="flex gap-3 overflow-x-auto pb-3 -mx-1 px-1" style={{ scrollbarWidth: 'thin' }}>
+              {live.map((m) => <FixtureCard key={m.id} m={m} />)}
+            </div>
+          </section>
+        )}
 
-          {/* Progress indicator */}
-          <div className="flex justify-center space-x-2 mb-6">
-            {[0, 1, 2, 3, 4].map((i) => (
-              <div
-                key={i}
-                className={`w-3 h-3 rounded-full transition-colors duration-300 ${
-                  sliderValue > i * 20 ? 'bg-arsenalRed' : 'bg-gray-300'
-                }`}
-              ></div>
-            ))}
-          </div>
+        <div className="flex-1" />
 
-          {/* Instructions */}
-          <div className="text-sm text-gray-500 space-y-2">
-            <p>💡 <strong>Tip:</strong> Slide the cannon all the way to the right</p>
-            <p>🔴 <strong>Remember:</strong> Arsenal till I die!</p>
+        <footer className="mt-16 border-t border-heritage-gold/25">
+          <div className="max-w-7xl mx-auto px-5 sm:px-6 py-6 flex items-center justify-between">
+            <span className="font-condensed uppercase tracking-[0.2em] text-[11px] text-ink/40">
+              Ad-free live sport · Victoria Concordia Crescit
+            </span>
+            <span className="font-condensed uppercase tracking-[0.2em] text-[11px] text-ink/40">Lolli</span>
           </div>
-
-        </div>
-      </div>
+        </footer>
+      </main>
     </>
   );
 };
 
-export default LandingPage;
+export default Landing;
